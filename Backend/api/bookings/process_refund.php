@@ -1,0 +1,47 @@
+<?php
+// Headers
+header('Access-Control-Allow-Origin: *');
+header('Content-Type: application/json');
+header('Access-Control-Allow-Methods: PUT');
+header('Access-Control-Allow-Headers: Access-Control-Allow-Headers,Content-Type,Access-Control-Allow-Methods, Authorization, X-Requested-With');
+
+include_once '../../config/Database.php';
+include_once '../../config/Cors.php';
+
+// Handle CORS
+Cors::handle();
+
+// Instantiate DB & Connect
+$database = new Database();
+$db = $database->connect();
+
+// Get raw posted data
+$data = json_decode(file_get_contents("php://input"));
+
+if(!isset($data->id)) {
+    echo json_encode(array('message' => 'Missing booking ID'));
+    exit();
+}
+
+try {
+    if(isset($data->amount) && is_numeric($data->amount)) {
+        $query = "UPDATE bookings SET refund_status = 'completed', refund_date = NOW(), refund_amount = :amount WHERE id = :id";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':id', $data->id);
+        $stmt->bindParam(':amount', $data->amount);
+    } else {
+        $query = "UPDATE bookings SET refund_status = 'completed', refund_date = NOW() WHERE id = :id";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':id', $data->id);
+    }
+    
+    if($stmt->execute()) {
+        echo json_encode(array('message' => 'Refund marked as completed'));
+    } else {
+        echo json_encode(array('message' => 'Failed to update refund status'));
+    }
+
+} catch(PDOException $e) {
+    echo json_encode(array('message' => 'Database Error: ' . $e->getMessage()));
+}
+?>
